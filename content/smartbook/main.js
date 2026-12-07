@@ -13,6 +13,7 @@
   const MAX_CORRECTION_RETRIES = 1;
   const READING_TIME_MIN_SECONDS = 50;
   const READING_TIME_MAX_SECONDS = 120;
+  const READING_SCROLL_INTERVAL_MS = 250;
   const READING_BUTTON_SELECTOR =
     '[data-automation-id="lr-tray_reading-button"]';
   const TO_QUESTIONS_BUTTON_SELECTOR =
@@ -21,7 +22,6 @@
     "Please answer this question yourself, then click a confidence button and Next. Automation will resume on the next question.";
 
   let currentSettings = { ...settings.DEFAULTS };
-  let quickReadingTest = false;
   const pendingCorrections = new Map();
   const correctionRetries = new Map();
 
@@ -32,8 +32,66 @@
     return `[data-automation-id="confidence-buttons--${level}"]:not([disabled])`;
   }
 
-  function readingTimeSeconds() {
-    return quickReadingTest ? 5 : randomReadingTimeSeconds();
+  function findReadingScrollTarget() {
+    const root = document.scrollingElement;
+    const minWidth = Math.min(320, window.innerWidth * 0.45);
+    const minHeight = Math.min(180, window.innerHeight * 0.3);
+    const candidates = Array.from(document.querySelectorAll("body *")).filter(
+      (element) => {
+        if (
+          element.clientWidth < minWidth ||
+          element.clientHeight < minHeight ||
+          element.scrollHeight <= element.clientHeight + 4
+        ) {
+          return false;
+        }
+
+        const overflowY = window.getComputedStyle(element).overflowY;
+        return overflowY === "auto" || overflowY === "scroll";
+      }
+    );
+
+    if (root && root.scrollHeight > root.clientHeight + 4) {
+      candidates.push(root);
+    }
+
+    candidates.sort(
+      (left, right) =>
+        right.clientWidth * right.clientHeight -
+        left.clientWidth * left.clientHeight
+    );
+    return candidates[0] || root;
+  }
+
+  async function readForDuration(run, seconds) {
+    const durationMs = seconds * 1000;
+    const startedAt = Date.now();
+    let target = findReadingScrollTarget();
+    let startScrollTop = target?.scrollTop || 0;
+
+    while (true) {
+      if (!target?.isConnected) {
+        target = findReadingScrollTarget();
+        startScrollTop = target?.scrollTop || 0;
+      }
+
+      const elapsedMs = Math.min(Date.now() - startedAt, durationMs);
+      if (target) {
+        const maxScrollTop = Math.max(
+          0,
+          target.scrollHeight - target.clientHeight
+        );
+        startScrollTop = Math.min(startScrollTop, maxScrollTop);
+        const progress = elapsedMs / durationMs;
+        target.scrollTop =
+          startScrollTop + (maxScrollTop - startScrollTop) * progress;
+      }
+
+      if (elapsedMs >= durationMs) return;
+      await run.delay(
+        Math.min(READING_SCROLL_INTERVAL_MS, durationMs - elapsedMs)
+      );
+    }
   }
 
   function findOverviewContinueButton() {
@@ -132,8 +190,7 @@
       return;
     }
 
-    const seconds = readingTimeSeconds();
-    await run.delay(seconds * 1000);
+    await readForDuration(run, randomReadingTimeSeconds());
 
     const currentToQuestionsButton = findToQuestionsButton();
     if (!currentToQuestionsButton) {
@@ -181,8 +238,7 @@
   }
 
   async function returnToQuestion(run, expectedSignature) {
-    const seconds = readingTimeSeconds();
-    await run.delay(seconds * 1000);
+    await readForDuration(run, randomReadingTimeSeconds());
 
     const toQuestionsButton = findToQuestionsButton();
     if (!toQuestionsButton) {
@@ -340,7 +396,7 @@
       return;
     }
 
-    if (currentSettings.studyReadingFirst || quickReadingTest) {
+    if (currentSettings.studyReadingFirst) {
       await reviewQuestionReading(run, state.container);
       return;
     }
@@ -352,7 +408,6 @@
   const bar = toolbar.create({
     variant: "smartbook",
     onToggle: toggle,
-    onQuickStart: startQuickTest,
   });
 
   function render() {
@@ -360,13 +415,11 @@
       running: session.isRunning(),
       assistantId: currentSettings.aiModel,
       doubleCredit: currentSettings.doubleCreditMode,
-      quickReadingTest,
     });
   }
 
-  function start(quickTest) {
+  function start() {
     if (session.isRunning()) return;
-    quickReadingTest = quickTest;
     session.start();
   }
 
@@ -376,11 +429,7 @@
       return;
     }
 
-    start(false);
-  }
-
-  function startQuickTest() {
-    start(true);
+    start();
   }
 
   async function init() {

@@ -29,10 +29,6 @@
       border-bottom-right-radius: 0;
     }
 
-    .automcgraw-toolbar.automcgraw-toolbar--smartbook > .btn.automcgraw-toolbar__quick {
-      margin-left: 4px;
-    }
-
     .automcgraw-toolbar.automcgraw-toolbar--smartbook > .btn.automcgraw-toolbar__settings {
       border-top-left-radius: 0;
       border-bottom-left-radius: 0;
@@ -98,7 +94,7 @@
       );
   }
 
-  function create({ variant, onToggle, onQuickStart }) {
+  function create({ variant, onToggle }) {
     injectStyles();
 
     const element = document.createElement("div");
@@ -108,17 +104,6 @@
     mainButton.type = "button";
     mainButton.className = "automcgraw-toolbar__main";
     mainButton.addEventListener("click", onToggle);
-
-    const quickButton =
-      variant === "smartbook" ? document.createElement("button") : null;
-    if (quickButton) {
-      quickButton.type = "button";
-      quickButton.className =
-        "btn btn-secondary automcgraw-toolbar__quick";
-      quickButton.textContent = "Quick Test (5s)";
-      quickButton.title = "Run reading automation with a 5-second wait";
-      quickButton.addEventListener("click", onQuickStart);
-    }
 
     const settingsButton = document.createElement("button");
     settingsButton.type = "button";
@@ -133,20 +118,10 @@
       settingsButton.classList.add("btn", "btn-secondary");
     }
 
-    if (quickButton) {
-      element.append(mainButton, quickButton, settingsButton);
-    } else {
-      element.append(mainButton, settingsButton);
-    }
+    element.append(mainButton, settingsButton);
 
-    function render({ running, quickReadingTest }) {
+    function render({ running }) {
       mainButton.textContent = running ? "Stop Automation" : "Start Automation";
-      if (quickButton) {
-        quickButton.disabled = running;
-        quickButton.textContent = running && quickReadingTest
-          ? "Quick Test Running"
-          : "Quick Test (5s)";
-      }
     }
 
     return { element, render };
