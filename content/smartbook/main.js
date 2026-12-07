@@ -11,9 +11,9 @@
   const STATE_POLL_MS = 500;
   const NEXT_RETRY_EVERY = 6;
   const MAX_CORRECTION_RETRIES = 1;
-  const READING_TIME_MIN_SECONDS = 50;
+  const READING_TIME_MIN_SECONDS = 60;
   const READING_TIME_MAX_SECONDS = 120;
-  const READING_SCROLL_INTERVAL_MS = 250;
+  const READING_TIME_MAX_CUSTOM_SECONDS = 240;
   const READING_BUTTON_SELECTOR =
     '[data-automation-id="lr-tray_reading-button"]';
   const TO_QUESTIONS_BUTTON_SELECTOR =
@@ -24,74 +24,13 @@
   let currentSettings = { ...settings.DEFAULTS };
   const pendingCorrections = new Map();
   const correctionRetries = new Map();
+  let readingClockText = "Reading timer ready";
 
   function confidenceSelector() {
     const level = currentSettings.randomConfidence
       ? CONFIDENCE_LEVELS[Math.floor(Math.random() * CONFIDENCE_LEVELS.length)]
       : CONFIDENCE_LEVELS[0];
     return `[data-automation-id="confidence-buttons--${level}"]:not([disabled])`;
-  }
-
-  function findReadingScrollTarget() {
-    const root = document.scrollingElement;
-    const minWidth = Math.min(320, window.innerWidth * 0.45);
-    const minHeight = Math.min(180, window.innerHeight * 0.3);
-    const candidates = Array.from(document.querySelectorAll("body *")).filter(
-      (element) => {
-        if (
-          element.clientWidth < minWidth ||
-          element.clientHeight < minHeight ||
-          element.scrollHeight <= element.clientHeight + 4
-        ) {
-          return false;
-        }
-
-        const overflowY = window.getComputedStyle(element).overflowY;
-        return overflowY === "auto" || overflowY === "scroll";
-      }
-    );
-
-    if (root && root.scrollHeight > root.clientHeight + 4) {
-      candidates.push(root);
-    }
-
-    candidates.sort(
-      (left, right) =>
-        right.clientWidth * right.clientHeight -
-        left.clientWidth * left.clientHeight
-    );
-    return candidates[0] || root;
-  }
-
-  async function readForDuration(run, seconds) {
-    const durationMs = seconds * 1000;
-    const startedAt = Date.now();
-    let target = findReadingScrollTarget();
-    let startScrollTop = target?.scrollTop || 0;
-
-    while (true) {
-      if (!target?.isConnected) {
-        target = findReadingScrollTarget();
-        startScrollTop = target?.scrollTop || 0;
-      }
-
-      const elapsedMs = Math.min(Date.now() - startedAt, durationMs);
-      if (target) {
-        const maxScrollTop = Math.max(
-          0,
-          target.scrollHeight - target.clientHeight
-        );
-        startScrollTop = Math.min(startScrollTop, maxScrollTop);
-        const progress = elapsedMs / durationMs;
-        target.scrollTop =
-          startScrollTop + (maxScrollTop - startScrollTop) * progress;
-      }
-
-      if (elapsedMs >= durationMs) return;
-      await run.delay(
-        Math.min(READING_SCROLL_INTERVAL_MS, durationMs - elapsedMs)
-      );
-    }
   }
 
   function findOverviewContinueButton() {
@@ -119,6 +58,49 @@
           (READING_TIME_MAX_SECONDS - READING_TIME_MIN_SECONDS + 1)
       ) + READING_TIME_MIN_SECONDS
     );
+  }
+
+  function readingTimeSeconds() {
+    if (currentSettings.readingTimeMode !== "custom") {
+      return randomReadingTimeSeconds();
+    }
+
+    const seconds = Number(currentSettings.readingTimeSeconds);
+    if (!Number.isInteger(seconds)) return 120;
+    return Math.min(
+      READING_TIME_MAX_CUSTOM_SECONDS,
+      Math.max(READING_TIME_MIN_SECONDS, seconds)
+    );
+  }
+
+  function formatClock(seconds) {
+    const minutes = String(Math.floor(seconds / 60)).padStart(2, "0");
+    const remainingSeconds = String(seconds % 60).padStart(2, "0");
+    return `${minutes}:${remainingSeconds}`;
+  }
+
+  async function readForDuration(run, seconds) {
+    const durationMs = seconds * 1000;
+    const startedAt = Date.now();
+
+    while (true) {
+      const elapsedSeconds = Math.min(
+        seconds,
+        Math.floor((Date.now() - startedAt) / 1000)
+      );
+      readingClockText = `Reading ${formatClock(elapsedSeconds)} / ${formatClock(
+        seconds
+      )}`;
+      render();
+
+      const remainingMs = durationMs - (Date.now() - startedAt);
+      if (remainingMs <= 0) break;
+      await run.delay(Math.min(1000, remainingMs));
+    }
+
+    run.checkpoint();
+    readingClockText = `Last reading ${formatClock(seconds)}`;
+    render();
   }
 
   function readPageState() {
@@ -190,7 +172,7 @@
       return;
     }
 
-    await readForDuration(run, randomReadingTimeSeconds());
+    await readForDuration(run, readingTimeSeconds());
 
     const currentToQuestionsButton = findToQuestionsButton();
     if (!currentToQuestionsButton) {
@@ -238,7 +220,7 @@
   }
 
   async function returnToQuestion(run, expectedSignature) {
-    await readForDuration(run, randomReadingTimeSeconds());
+    await readForDuration(run, readingTimeSeconds());
 
     const toQuestionsButton = findToQuestionsButton();
     if (!toQuestionsButton) {
@@ -415,6 +397,7 @@
       running: session.isRunning(),
       assistantId: currentSettings.aiModel,
       doubleCredit: currentSettings.doubleCreditMode,
+      readingClockText,
     });
   }
 

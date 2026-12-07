@@ -15,6 +15,12 @@
   const settingToggles = Array.from(
     document.querySelectorAll("input[data-setting]")
   );
+  const readingTimeModes = Array.from(
+    document.querySelectorAll('input[name="reading-time-mode"]')
+  );
+  const readingTimeSlider = document.getElementById("reading-time-seconds");
+  const readingTimeValue = document.getElementById("reading-time-value");
+  const customReadingTime = document.getElementById("custom-reading-time");
   const headerVersion = document.getElementById("header-version");
   const installedVersionElement = document.getElementById("installed-version");
   const latestVersionElement = document.getElementById("latest-version");
@@ -88,6 +94,32 @@
     settingToggles.forEach((toggle) => {
       toggle.checked = Boolean(values[toggle.dataset.setting]);
     });
+    renderReadingTime(values);
+  }
+
+  function formatReadingTime(seconds) {
+    const minutes = String(Math.floor(seconds / 60)).padStart(2, "0");
+    const remainingSeconds = String(seconds % 60).padStart(2, "0");
+    return `${minutes}:${remainingSeconds}`;
+  }
+
+  function renderReadingTime(values) {
+    const mode = values.readingTimeMode === "custom" ? "custom" : "random";
+    const rawSeconds = Number(values.readingTimeSeconds);
+    const seconds = Number.isInteger(rawSeconds)
+      ? Math.min(240, Math.max(60, rawSeconds))
+      : 120;
+
+    readingTimeModes.forEach((input) => {
+      input.checked = input.value === mode;
+    });
+    readingTimeSlider.value = String(seconds);
+    readingTimeSlider.disabled = mode !== "custom";
+    customReadingTime.setAttribute(
+      "aria-disabled",
+      String(mode !== "custom")
+    );
+    readingTimeValue.textContent = formatReadingTime(seconds);
   }
 
   function scheduleAssistantRefresh() {
@@ -179,6 +211,29 @@
         .save({ [toggle.dataset.setting]: toggle.checked })
         .catch(logError);
     });
+  });
+
+  readingTimeModes.forEach((input) => {
+    input.addEventListener("change", () => {
+      if (!input.checked) return;
+      settings.save({ readingTimeMode: input.value }).catch(logError);
+      renderReadingTime({
+        readingTimeMode: input.value,
+        readingTimeSeconds: Number(readingTimeSlider.value),
+      });
+    });
+  });
+
+  readingTimeSlider.addEventListener("input", () => {
+    readingTimeValue.textContent = formatReadingTime(
+      Number(readingTimeSlider.value)
+    );
+  });
+
+  readingTimeSlider.addEventListener("change", () => {
+    settings
+      .save({ readingTimeSeconds: Number(readingTimeSlider.value) })
+      .catch(logError);
   });
 
   checkUpdatesButton.addEventListener("click", () => checkForUpdates(true));

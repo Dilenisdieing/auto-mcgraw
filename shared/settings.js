@@ -5,6 +5,8 @@
     randomConfidence: false,
     pauseBeforeSubmit: false,
     studyReadingFirst: true,
+    readingTimeMode: "random",
+    readingTimeSeconds: 120,
   });
 
   function load() {

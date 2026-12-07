@@ -29,6 +29,21 @@
       border-bottom-right-radius: 0;
     }
 
+    .automcgraw-toolbar__clock {
+      display: inline-flex;
+      align-items: center;
+      min-height: 32px;
+      margin: 0 6px;
+      padding: 0 8px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      background: #fff;
+      color: #333;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
     .automcgraw-toolbar.automcgraw-toolbar--smartbook > .btn.automcgraw-toolbar__settings {
       border-top-left-radius: 0;
       border-bottom-left-radius: 0;
@@ -105,6 +120,13 @@
     mainButton.className = "automcgraw-toolbar__main";
     mainButton.addEventListener("click", onToggle);
 
+    const readingClock =
+      variant === "smartbook" ? document.createElement("span") : null;
+    if (readingClock) {
+      readingClock.className = "automcgraw-toolbar__clock";
+      readingClock.setAttribute("aria-live", "off");
+    }
+
     const settingsButton = document.createElement("button");
     settingsButton.type = "button";
     settingsButton.className = "automcgraw-toolbar__settings";
@@ -118,10 +140,15 @@
       settingsButton.classList.add("btn", "btn-secondary");
     }
 
-    element.append(mainButton, settingsButton);
+    if (readingClock) {
+      element.append(mainButton, readingClock, settingsButton);
+    } else {
+      element.append(mainButton, settingsButton);
+    }
 
-    function render({ running }) {
+    function render({ running, readingClockText }) {
       mainButton.textContent = running ? "Stop Automation" : "Start Automation";
+      if (readingClock) readingClock.textContent = readingClockText;
     }
 
     return { element, render };

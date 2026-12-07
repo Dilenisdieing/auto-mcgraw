@@ -130,7 +130,7 @@
             <span class="option-text">
               <span class="option-title">Review Reading Before Questions</span>
               <span class="option-description">
-                Open each question's reading for 50–120 seconds, return, then
+                Open each question's reading, return, then
                 automatically answer the question
               </span>
             </span>
@@ -140,6 +140,60 @@
               data-setting="studyReadingFirst"
             />
           </label>
+        </div>
+      </section>
+
+      <section class="settings-section" aria-labelledby="reading-time-heading">
+        <h2 id="reading-time-heading">Reading Time</h2>
+        <div
+          class="option-list"
+          role="radiogroup"
+          aria-labelledby="reading-time-heading"
+        >
+          <label class="option reading-time-option">
+            <span class="option-text">
+              <span class="option-title">Random time</span>
+              <span class="option-description">
+                Choose between 60 and 120 seconds
+              </span>
+            </span>
+            <input type="radio" name="reading-time-mode" value="random" />
+          </label>
+
+          <label class="option reading-time-option">
+            <span class="option-text">
+              <span class="option-title">Custom time</span>
+              <span class="option-description">
+                Set a duration from 60 seconds to 4 minutes
+              </span>
+            </span>
+            <input type="radio" name="reading-time-mode" value="custom" />
+          </label>
+        </div>
+
+        <div class="panel reading-time-slider" id="custom-reading-time">
+          <div class="reading-time-value-row">
+            <label for="reading-time-seconds">Custom duration</label>
+            <output
+              id="reading-time-value"
+              class="mono"
+              for="reading-time-seconds"
+              >2:00</output
+            >
+          </div>
+          <input
+            type="range"
+            id="reading-time-seconds"
+            min="60"
+            max="240"
+            step="1"
+            value="120"
+            aria-describedby="reading-time-range"
+          />
+          <div class="reading-time-range" id="reading-time-range">
+            <span>1:00</span>
+            <span>4:00</span>
+          </div>
         </div>
       </section>
 
