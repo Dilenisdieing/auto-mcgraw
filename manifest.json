@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Auto-McGraw Smartbook",
+  "name": "Auto-McGraw (Dilenisdieing Fork)",
   "version": "3.0",
-  "description": "Sends McGraw Hill SmartBook questions to an AI assistant (ChatGPT, Gemini or DeepSeek) and fills in its answers.",
+  "description": "Personal fork of Auto-McGraw SmartBook with customized reading-review automation.",
   "permissions": ["tabs", "scripting", "storage"],
   "host_permissions": [
     "https://learning.mheducation.com/*",
