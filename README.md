@@ -46,7 +46,8 @@
    - Handles multiple choice, true/false, select all that apply, fill-in-the-blank, and matching questions
       - **Note about matching questions:** Matching questions now attempt full automation. If a strict, reliable match cannot be completed, the extension will show AI-suggested matches in an alert, pause, and let you finish manually before resuming on the next question.
       - **Questions it can't answer:** If an answer can't be applied (for example an unsupported question type), the extension shows the AI's answer, pauses, and resumes automatically once you answer the question yourself and move on.
-   - Navigates through forced learning sections when needed
+      - If SmartBook marks an answer incorrect, automation pauses on that question until you correct it and move on.
+   - In **Review Reading Before Questions** mode, opens the question's reading page, waits a random 50–120 seconds, then returns and answers the question
 
 Click "Stop Automation" at any time to pause the process. If automation has to stop on its own (for example the AI tab stopped responding), it shows an alert explaining why.
 
@@ -58,6 +59,8 @@ Click the settings icon ( <img src="assets/settings-icon.svg" alt="Settings Icon
 - **Double Credit Mode:** answer each question in a duplicate tab as well, to earn double points
 - **Randomize Confidence:** pick High, Medium or Low confidence at random instead of always High
 - **Pause Before Submit:** fill in each answer, then wait for you to submit it and move on
+- **Review Reading Before Questions:** spend 50–120 seconds on each reading page before the extension answers the question
+- **Quick Test (5s):** run a test with a 5-second reading wait instead of 50–120 seconds
 - Check for new releases
 
 The extension will automatically use your selected AI model for all future automation sessions.

@@ -4,6 +4,7 @@
     doubleCreditMode: false,
     randomConfidence: false,
     pauseBeforeSubmit: false,
+    studyReadingFirst: true,
   });
 
   function load() {

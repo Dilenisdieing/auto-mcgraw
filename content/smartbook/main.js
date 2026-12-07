@@ -10,17 +10,27 @@
   const STATE_POLL_ATTEMPTS = 30;
   const STATE_POLL_MS = 500;
   const NEXT_RETRY_EVERY = 6;
+  const READING_TIME_MIN_SECONDS = 50;
+  const READING_TIME_MAX_SECONDS = 120;
+  const READING_BUTTON_SELECTOR =
+    '[data-automation-id="lr-tray_reading-button"]';
+  const TO_QUESTIONS_BUTTON_SELECTOR =
+    '[data-automation-id="reading-stations-button"], [data-automation-id="reading-questions-button"]';
   const MANUAL_ANSWER_HINT =
     "Please answer this question yourself, then click a confidence button and Next. Automation will resume on the next question.";
 
   let currentSettings = { ...settings.DEFAULTS };
-  let pendingCorrection = null;
+  let quickReadingTest = false;
 
   function confidenceSelector() {
     const level = currentSettings.randomConfidence
       ? CONFIDENCE_LEVELS[Math.floor(Math.random() * CONFIDENCE_LEVELS.length)]
       : CONFIDENCE_LEVELS[0];
     return `[data-automation-id="confidence-buttons--${level}"]:not([disabled])`;
+  }
+
+  function readingTimeSeconds() {
+    return quickReadingTest ? 5 : randomReadingTimeSeconds();
   }
 
   function findOverviewContinueButton() {
@@ -34,8 +44,19 @@
 
   function findForcedLearningReadButton() {
     if (!document.querySelector(".forced-learning .alert-error")) return null;
-    return document.querySelector(
-      '[data-automation-id="lr-tray_reading-button"]'
+    return document.querySelector(READING_BUTTON_SELECTOR);
+  }
+
+  function findToQuestionsButton() {
+    return document.querySelector(TO_QUESTIONS_BUTTON_SELECTOR);
+  }
+
+  function randomReadingTimeSeconds() {
+    return (
+      Math.floor(
+        Math.random() *
+          (READING_TIME_MAX_SECONDS - READING_TIME_MIN_SECONDS + 1)
+      ) + READING_TIME_MIN_SECONDS
     );
   }
 
@@ -45,6 +66,9 @@
 
     const readButton = findForcedLearningReadButton();
     if (readButton) return { kind: "forcedLearning", button: readButton };
+
+    const toQuestionsButton = findToQuestionsButton();
+    if (toQuestionsButton) return { kind: "reading", button: toQuestionsButton };
 
     const container = questions.findContainer();
     if (
@@ -97,19 +121,24 @@
       "Couldn't get through the required reading section. Please return to the questions manually, then start automation again.";
 
     readButton.click();
-    const toQuestionsButton = await run.waitFor(
-      () =>
-        document.querySelector(
-          '[data-automation-id="reading-questions-button"]'
-        ),
-      { timeout: 10000 }
-    );
+    const toQuestionsButton = await run.waitFor(findToQuestionsButton, {
+      timeout: 10000,
+    });
     if (!toQuestionsButton) {
       run.stop(failure);
       return;
     }
 
-    toQuestionsButton.click();
+    const seconds = readingTimeSeconds();
+    await run.delay(seconds * 1000);
+
+    const currentToQuestionsButton = findToQuestionsButton();
+    if (!currentToQuestionsButton) {
+      run.stop(failure);
+      return;
+    }
+
+    currentToQuestionsButton.click();
     const nextButton = await run.waitFor(
       () => document.querySelector(".next-button"),
       { timeout: 10000 }
@@ -121,6 +150,64 @@
 
     nextButton.click();
     await run.delay(1000);
+  }
+
+  async function reviewQuestionReading(run, container) {
+    const signature = questions.signature(container);
+    const readingButton = document.querySelector(READING_BUTTON_SELECTOR);
+    if (!readingButton) {
+      run.stop("Couldn't find this question's Reading button.");
+      return;
+    }
+
+    readingButton.click();
+    const toQuestionsButton = await run.waitFor(findToQuestionsButton, {
+      timeout: 10000,
+    });
+    if (!toQuestionsButton) {
+      run.stop("Couldn't open the reading page for this question.");
+      return;
+    }
+
+    const returnedQuestion = await returnToQuestion(run, signature);
+    if (!returnedQuestion) {
+      return;
+    }
+
+    await answerQuestion(run, returnedQuestion);
+  }
+
+  async function returnToQuestion(run, expectedSignature) {
+    const seconds = readingTimeSeconds();
+    await run.delay(seconds * 1000);
+
+    const toQuestionsButton = findToQuestionsButton();
+    if (!toQuestionsButton) {
+      run.stop("Couldn't find the To Questions button on the reading page.");
+      return null;
+    }
+    toQuestionsButton.click();
+
+    const question = await run.waitFor(
+      () => {
+        const state = readPageState();
+        return state.kind === "question" &&
+          (!expectedSignature ||
+            questions.signature(state.container) === expectedSignature)
+          ? state.container
+          : null;
+      },
+      { timeout: 10000 }
+    );
+    if (!question) {
+      run.stop(
+        expectedSignature
+          ? "Couldn't return to the same question after reading."
+          : "Couldn't find a question after returning from the reading page."
+      );
+      return null;
+    }
+    return question;
   }
 
   async function submit(run, lines, isDone) {
@@ -141,7 +228,13 @@
 
     confidenceButton.click();
     await run.delay(1000);
-    pendingCorrection = questions.extractCorrection(questions.findContainer());
+    if (questions.isIncorrect(questions.findContainer())) {
+      alert(
+        "SmartBook marked this answer incorrect. Correct it yourself, then click a confidence button and Next. Automation will continue on the next question."
+      );
+      await run.waitForUser(isDone);
+      return;
+    }
 
     const nextButton = await run.waitFor(
       () => document.querySelector(".next-button"),
@@ -160,8 +253,7 @@
 
   async function answerQuestion(run, container) {
     const signature = questions.signature(container);
-    const reply = await run.ask(questions.parse(container, pendingCorrection));
-    pendingCorrection = null;
+    const reply = await run.ask(questions.parse(container));
 
     const current = questions.findContainer();
     if (
@@ -225,18 +317,40 @@
       return;
     }
 
+    if (state.kind === "reading") {
+      const question = await returnToQuestion(run);
+      if (question) await answerQuestion(run, question);
+      return;
+    }
+
+    if (currentSettings.studyReadingFirst || quickReadingTest) {
+      await reviewQuestionReading(run, state.container);
+      return;
+    }
+
     await answerQuestion(run, state.container);
   }
 
   const session = automation.create({ step, onStateChange: render });
-  const bar = toolbar.create({ variant: "smartbook", onToggle: toggle });
+  const bar = toolbar.create({
+    variant: "smartbook",
+    onToggle: toggle,
+    onQuickStart: startQuickTest,
+  });
 
   function render() {
     bar.render({
       running: session.isRunning(),
       assistantId: currentSettings.aiModel,
       doubleCredit: currentSettings.doubleCreditMode,
+      quickReadingTest,
     });
+  }
+
+  function start(quickTest) {
+    if (session.isRunning()) return;
+    quickReadingTest = quickTest;
+    session.start();
   }
 
   function toggle() {
@@ -245,24 +359,17 @@
       return;
     }
 
-    const modeText = currentSettings.doubleCreditMode
-      ? " Double credit mode is enabled."
-      : "";
-    if (
-      confirm(
-        `Start automated answering?${modeText} Click OK to begin, or Cancel to stop.`
-      )
-    ) {
-      session.start();
-    }
+    start(false);
+  }
+
+  function startQuickTest() {
+    start(true);
   }
 
   async function init() {
     render();
     toolbar.keepMounted(bar.element, (element) => {
-      document
-        .querySelector("awd-header .header__navigation")
-        ?.appendChild(element);
+      document.body.appendChild(element);
     });
 
     settings.subscribe((values) => {

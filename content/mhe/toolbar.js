@@ -1,5 +1,5 @@
 (() => {
-  const { MessageType, messaging, assistants } = AutoMcGraw;
+  const { MessageType, messaging } = AutoMcGraw;
 
   const STYLE_ID = "automcgraw-toolbar-style";
   const SETTINGS_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>`;
@@ -18,12 +18,19 @@
 
     .automcgraw-toolbar.automcgraw-toolbar--smartbook {
       display: flex;
-      margin-left: 10px;
+      position: fixed;
+      top: 56px;
+      right: 16px;
+      z-index: 2147483647;
     }
 
     .automcgraw-toolbar.automcgraw-toolbar--smartbook > .btn.automcgraw-toolbar__main {
       border-top-right-radius: 0;
       border-bottom-right-radius: 0;
+    }
+
+    .automcgraw-toolbar.automcgraw-toolbar--smartbook > .btn.automcgraw-toolbar__quick {
+      margin-left: 4px;
     }
 
     .automcgraw-toolbar.automcgraw-toolbar--smartbook > .btn.automcgraw-toolbar__settings {
@@ -91,7 +98,7 @@
       );
   }
 
-  function create({ variant, onToggle }) {
+  function create({ variant, onToggle, onQuickStart }) {
     injectStyles();
 
     const element = document.createElement("div");
@@ -101,6 +108,17 @@
     mainButton.type = "button";
     mainButton.className = "automcgraw-toolbar__main";
     mainButton.addEventListener("click", onToggle);
+
+    const quickButton =
+      variant === "smartbook" ? document.createElement("button") : null;
+    if (quickButton) {
+      quickButton.type = "button";
+      quickButton.className =
+        "btn btn-secondary automcgraw-toolbar__quick";
+      quickButton.textContent = "Quick Test (5s)";
+      quickButton.title = "Run reading automation with a 5-second wait";
+      quickButton.addEventListener("click", onQuickStart);
+    }
 
     const settingsButton = document.createElement("button");
     settingsButton.type = "button";
@@ -115,12 +133,20 @@
       settingsButton.classList.add("btn", "btn-secondary");
     }
 
-    element.append(mainButton, settingsButton);
+    if (quickButton) {
+      element.append(mainButton, quickButton, settingsButton);
+    } else {
+      element.append(mainButton, settingsButton);
+    }
 
-    function render({ running, assistantId, doubleCredit }) {
-      mainButton.textContent = running
-        ? "Stop Automation"
-        : `Ask ${assistants.get(assistantId).name}${doubleCredit ? " (2x)" : ""}`;
+    function render({ running, quickReadingTest }) {
+      mainButton.textContent = running ? "Stop Automation" : "Start Automation";
+      if (quickButton) {
+        quickButton.disabled = running;
+        quickButton.textContent = running && quickReadingTest
+          ? "Quick Test Running"
+          : "Quick Test (5s)";
+      }
     }
 
     return { element, render };

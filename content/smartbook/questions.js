@@ -208,6 +208,12 @@
     };
   }
 
+  function isIncorrect(container) {
+    return Boolean(
+      container?.querySelector(".awd-probe-correctness.incorrect")
+    );
+  }
+
   AutoMcGraw.questions = {
     findContainer,
     detectType,
@@ -218,5 +224,6 @@
     questionKey,
     signature,
     extractCorrection,
+    isIncorrect,
   };
 })();
