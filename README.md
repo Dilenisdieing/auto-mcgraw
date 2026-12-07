@@ -37,8 +37,7 @@
    - [ChatGPT](https://chatgpt.com)
    - [Gemini](https://gemini.google.com)
    - [DeepSeek](https://chat.deepseek.com)
-3. Click the "Ask [AI Model]" button that appears in your Smartbook header
-4. Click "OK" when prompted to begin automation
+3. Click **Start Automation** or **Quick Test (5s)** on the SmartBook page
 5. Watch as the extension:
    - Sends questions to your chosen AI assistant
    - Processes the responses
@@ -46,7 +45,7 @@
    - Handles multiple choice, true/false, select all that apply, fill-in-the-blank, and matching questions
       - **Note about matching questions:** Matching questions now attempt full automation. If a strict, reliable match cannot be completed, the extension will show AI-suggested matches in an alert, pause, and let you finish manually before resuming on the next question.
       - **Questions it can't answer:** If an answer can't be applied (for example an unsupported question type), the extension shows the AI's answer, pauses, and resumes automatically once you answer the question yourself and move on.
-      - If SmartBook marks an answer incorrect, automation pauses on that question until you correct it and move on.
+      - If SmartBook marks an answer incorrect, the extension uses the correction for one retry if that same question appears again. If it is still incorrect, automation pauses for manual review.
    - In **Review Reading Before Questions** mode, opens the question's reading page, waits a random 50–120 seconds, then returns and answers the question
 
 Click "Stop Automation" at any time to pause the process. If automation has to stop on its own (for example the AI tab stopped responding), it shows an alert explaining why.

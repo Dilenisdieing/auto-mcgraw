@@ -10,6 +10,7 @@
   const STATE_POLL_ATTEMPTS = 30;
   const STATE_POLL_MS = 500;
   const NEXT_RETRY_EVERY = 6;
+  const MAX_CORRECTION_RETRIES = 1;
   const READING_TIME_MIN_SECONDS = 50;
   const READING_TIME_MAX_SECONDS = 120;
   const READING_BUTTON_SELECTOR =
@@ -21,6 +22,8 @@
 
   let currentSettings = { ...settings.DEFAULTS };
   let quickReadingTest = false;
+  const pendingCorrections = new Map();
+  const correctionRetries = new Map();
 
   function confidenceSelector() {
     const level = currentSettings.randomConfidence
@@ -210,7 +213,7 @@
     return question;
   }
 
-  async function submit(run, lines, isDone) {
+  async function submit(run, lines, isDone, questionKey) {
     const selector = confidenceSelector();
     const confidenceButton = await run.waitFor(
       () => document.querySelector(selector),
@@ -228,12 +231,23 @@
 
     confidenceButton.click();
     await run.delay(1000);
-    if (questions.isIncorrect(questions.findContainer())) {
-      alert(
-        "SmartBook marked this answer incorrect. Correct it yourself, then click a confidence button and Next. Automation will continue on the next question."
-      );
-      await run.waitForUser(isDone);
-      return;
+    const submittedQuestion = questions.findContainer();
+    if (questions.isIncorrect(submittedQuestion)) {
+      const correction = questions.extractCorrection(submittedQuestion);
+      const retries = correctionRetries.get(questionKey) || 0;
+      if (!correction || retries >= MAX_CORRECTION_RETRIES) {
+        alert(
+          "SmartBook marked this answer incorrect. Review it and continue manually; automation has used its retry for this question."
+        );
+        await run.waitForUser(isDone);
+        return;
+      }
+
+      pendingCorrections.set(questionKey, correction);
+      correctionRetries.set(questionKey, retries + 1);
+    } else {
+      pendingCorrections.delete(questionKey);
+      correctionRetries.delete(questionKey);
     }
 
     const nextButton = await run.waitFor(
@@ -253,7 +267,9 @@
 
   async function answerQuestion(run, container) {
     const signature = questions.signature(container);
-    const reply = await run.ask(questions.parse(container));
+    const key = questions.questionKey(container);
+    const correction = pendingCorrections.get(key) || null;
+    const reply = await run.ask(questions.parse(container, correction));
 
     const current = questions.findContainer();
     if (
@@ -269,6 +285,7 @@
 
     const result = await answers.apply(current, reply?.answer);
     run.checkpoint();
+    pendingCorrections.delete(key);
 
     const isDone = hasMovedOn(signature);
     if (!result.applied) {
@@ -294,7 +311,7 @@
       return;
     }
 
-    await submit(run, result.lines, isDone);
+    await submit(run, result.lines, isDone, key);
   }
 
   async function step(run) {

@@ -10,7 +10,7 @@
   function correctionPreamble({ question, correctAnswer }) {
     return `CORRECTION FROM PREVIOUS ANSWER: For the question "${question}", your answer was incorrect. The correct answer was: ${JSON.stringify(
       correctAnswer
-    )}\n\nNow answer this new question:\n\n`;
+    )}\n\nNow answer this question again:\n\n`;
   }
 
   function build({ type, question, options, previousCorrection }) {
